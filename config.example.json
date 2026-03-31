@@ -1,0 +1,19 @@
+﻿{
+  "listenHost": "0.0.0.0",
+  "listenPort": 3000,
+  "refreshIntervalSeconds": 60,
+  "timeoutMs": 5000,
+  "concurrency": 10,
+  "probeTarget": "gstatic",
+  "realLinkTestEnabled": false,
+  "singboxBinary": "sing-box",
+  "subscriptionUrl": "https://example.com/your-subscription",
+  "manualLinks": [],
+  "filterRules": [
+    "过期时间",
+    "剩余流量",
+    "网站地址",
+    "官网",
+    "客服"
+  ]
+}

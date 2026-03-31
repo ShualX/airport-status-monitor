@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>节点检测 · Airport Status</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #1a1d2e;
+      --border: #2a2d3e;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --accent: #6366f1;
+      --accent2: #818cf8;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --gray: #475569;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ====== 顶栏 ====== */
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), #a855f7);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .topbar h1 { font-size: 16px; font-weight: 600; flex: 1; }
+    .topbar-stats { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+    .stat-item span { color: var(--text); font-weight: 600; }
+
+    /* ====== 主内容 ====== */
+    .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+
+    /* ====== 控制面板 ====== */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .panel-title {
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .input-row input:focus { border-color: var(--accent); }
+    .input-row input::placeholder { color: var(--muted); }
+    .btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { opacity: .88; }
+    .btn-secondary { background: var(--border); color: var(--text); }
+    .btn-secondary:hover { background: #363a55; }
+    .btn-danger { background: #7f1d1d; color: #fca5a5; }
+    .btn-danger:hover { background: #991b1b; }
+
+    .or-divider {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 12px; color: var(--muted); margin: 14px 0;
+    }
+    .or-divider::before, .or-divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    textarea {
+      width: 100%; height: 120px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: 'Consolas', monospace;
+      padding: 10px 12px;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .control-row {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+      margin-top: 14px;
+    }
+    .control-row .spacer { flex: 1; }
+
+    /* ====== 设置行 ====== */
+    .settings-row {
+      display: flex; gap: 20px; flex-wrap: wrap; margin-top: 14px;
+      font-size: 13px; color: var(--muted);
+    }
+    .setting-item { display: flex; align-items: center; gap: 8px; }
+    .setting-item label { white-space: nowrap; }
+    .setting-item select, .setting-item input[type=number] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 4px 8px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    /* ====== 进度条 ====== */
+    .progress-wrap {
+      margin: 16px 0 0;
+      display: none;
+    }
+    .progress-wrap.active { display: block; }
+    .progress-info { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .progress-bar {
+      width: 100%; height: 4px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #a855f7);
+      border-radius: 99px;
+      transition: width .3s ease;
+      width: 0%;
+    }
+
+    /* ====== 筛选/排序栏 ====== */
+    .filter-bar {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .filter-btn {
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      transition: all .15s;
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .filter-bar .spacer { flex: 1; }
+    .sort-select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    /* ====== 节点列表 ====== */
+    #node-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .node-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: border-color .2s, background .2s;
+      cursor: default;
+    }
+    .node-card:hover { border-color: #3a3d55; background: #1e2136; }
+    .node-card.testing { border-color: #4338ca; }
+
+    .status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--gray);
+    }
+    .status-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.slow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+    .status-dot.offline { background: var(--red); }
+    .status-dot.testing {
+      background: var(--accent);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .3; }
+    }
+
+    .node-info { flex: 1; min-width: 0; }
+    .node-name {
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .node-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .node-latency {
+      font-size: 14px;
+      font-weight: 700;
+      min-width: 70px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .node-latency.unknown { color: var(--muted); }
+    .node-latency.fast { color: var(--green); }
+    .node-latency.medium { color: var(--yellow); }
+    .node-latency.slow { color: #f97316; }
+    .node-latency.dead { color: var(--red); }
+
+    .node-protocol {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+      letter-spacing: .03em;
+      flex-shrink: 0;
+    }
+    .proto-vmess { background: #1e3a5f; color: #60a5fa; }
+    .proto-vless { background: #1a3a2a; color: #4ade80; }
+    .proto-trojan { background: #3b1f2b; color: #f472b6; }
+    .proto-ss { background: #2d2a1a; color: #fbbf24; }
+    .proto-ssr { background: #2a1a2d; color: #c084fc; }
+    .proto-hy2 { background: #1a2a3b; color: #38bdf8; }
+    .proto-other { background: var(--border); color: var(--muted); }
+
+    .node-actions { display: flex; gap: 4px; }
+    .icon-btn {
+      width: 30px; height: 30px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s, color .15s;
+      font-size: 15px;
+    }
+    .icon-btn:hover { background: var(--border); color: var(--text); }
+
+    /* ====== 空状态 ====== */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ====== Toast ====== */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 14px;
+      transform: translateY(60px);
+      opacity: 0;
+      transition: all .3s;
+      z-index: 999;
+      max-width: 320px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ====== 响应式 ====== */
+    @media (max-width: 600px) {
+      .node-meta { display: none; }
+      .topbar-stats { display: none; }
+      .settings-row { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="topbar">
+  <div class="logo">🛫</div>
+  <h1>Airport Node Status</h1>
+  <div class="topbar-stats">
+    <div class="stat-item">节点 <span id="stat-total">0</span></div>
+    <div class="stat-item">在线 <span id="stat-online" style="color:var(--green)">0</span></div>
+    <div class="stat-item">离线 <span id="stat-offline" style="color:var(--red)">0</span></div>
+    <div class="stat-item">平均延迟 <span id="stat-avg">--</span> ms</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- 导入面板 -->
+  <div class="panel">
+    <div class="panel-title">📡 导入节点</div>
+    <div class="input-row">
+      <input type="text" id="sub-url" placeholder="粘贴订阅链接 (Base64 / Clash YAML)..." />
+      <button class="btn btn-primary" onclick="fetchSubscription()">获取订阅</button>
+    </div>
+
+    <div class="or-divider">或手动粘贴节点链接</div>
+
+    <textarea id="manual-input" placeholder="每行一个节点链接，支持：&#10;vmess://...  vless://...  trojan://...  ss://...  ssr://...  hysteria2://..."></textarea>
+
+    <div class="control-row">
+      <button class="btn btn-secondary" onclick="parseManual()">✚ 解析并添加</button>
+      <button class="btn btn-secondary" onclick="addDemoNodes()">🎯 加载演示节点</button>
+      <div class="spacer"></div>
+      <button class="btn btn-danger" onclick="clearAll()">🗑 清空</button>
+    </div>
+
+    <!-- 测试设置 -->
+    <div class="settings-row">
+      <div class="setting-item">
+        <label>测速目标</label>
+        <select id="test-url">
+          <option value="https://www.gstatic.com/generate_204">gstatic 204 (推荐)</option>
+          <option value="https://cp.cloudflare.com/generate_204">Cloudflare 204</option>
+          <option value="https://connectivitycheck.gstatic.com/generate_204">Google 连通检测</option>
+          <option value="https://www.google.com/favicon.ico">Google 图标</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label>超时 (ms)</label>
+        <input type="number" id="timeout-val" value="5000" min="500" max="30000" step="500" style="width:80px" />
+      </div>
+      <div class="setting-item">
+        <label>并发数</label>
+        <input type="number" id="concurrency-val" value="5" min="1" max="20" style="width:55px" />
+      </div>
+      <div class="setting-item">
+        <label>重测次数</label>
+        <input type="number" id="retry-val" value="1" min="1" max="3" style="width:55px" />
+      </div>
+    </div>
+
+    <!-- 进度条 -->
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-info" id="progress-info">正在测速...</div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <div class="control-row" style="margin-top:14px">
+      <button class="btn btn-primary" id="test-btn" onclick="testAll()">⚡ 全部测速</button>
+      <button class="btn btn-secondary" onclick="stopTest()" id="stop-btn" style="display:none">⏹ 停止</button>
+      <button class="btn btn-secondary" onclick="sortNodes('latency')">📊 按延迟排序</button>
+      <button class="btn btn-secondary" onclick="exportResults()">💾 导出结果</button>
+    </div>
+  </div>
+
+  <!-- 筛选栏 -->
+  <div class="filter-bar">
+    <button class="filter-btn active" onclick="setFilter('all', this)">全部</button>
+    <button class="filter-btn" onclick="setFilter('online', this)">在线</button>
+    <button class="filter-btn" onclick="setFilter('offline', this)">离线</button>
+    <div class="spacer"></div>
+    <select class="sort-select" onchange="sortNodes(this.value)">
+      <option value="">— 排序 —</option>
+      <option value="latency">延迟升序</option>
+      <option value="latency-desc">延迟降序</option>
+      <option value="name">名称 A-Z</option>
+    </select>
+  </div>
+
+  <!-- 节点列表 -->
+  <div id="node-list">
+    <div class="empty-state">
+      <div class="icon">🛸</div>
+      <p>还没有节点，请导入订阅或手动粘贴节点链接</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ============================================================
+//  数据层
+// ============================================================
+let nodes = [];        // { id, name, protocol, server, port, raw, latency, status }
+let testing = false;
+let stopFlag = false;
+let currentFilter = 'all';
+
+// ============================================================
+//  解析器
+// ============================================================
+
+function parseLink(raw) {
+  raw = raw.trim();
+  try {
+    if (raw.startsWith('vmess://')) return parseVmess(raw);
+    if (raw.startsWith('vless://')) return parseVless(raw);
+    if (raw.startsWith('trojan://')) return parseTrojan(raw);
+    if (raw.startsWith('ss://')) return parseSS(raw);
+    if (raw.startsWith('ssr://')) return parseSSR(raw);
+    if (raw.startsWith('hysteria2://') || raw.startsWith('hy2://')) return parseHysteria2(raw);
+    if (raw.startsWith('hysteria://')) return parseHysteria(raw);
+  } catch(e) {}
+  return null;
+}
+
+function parseVmess(raw) {
+  const b64 = raw.slice(8);
+  const json = JSON.parse(atob(b64));
+  return {
+    id: uid(), name: json.ps || json.add, protocol: 'vmess',
+    server: json.add, port: json.port,
+    raw
+  };
+}
+
+function parseVless(raw) {
+  const url = new URL(raw.replace('vless://', 'https://'));
+  const name = decodeURIComponent(url.hash.slice(1)) || url.hostname;
+  return {
+    id: uid(), name, protocol: 'vless',
+    server: url.hostname, port: url.port || 443,
+    raw
+  };
+}
+
+function parseTrojan(raw) {
+  const url = new URL(raw.replace('trojan://', 'https://'));
+  const name = decodeURIComponent(url.hash.slice(1)) || url.hostname;
+  return {
+    id: uid(), name, protocol: 'trojan',
+    server: url.hostname, port: url.port || 443,
+    raw
+  };
+}
+
+function parseSS(raw) {
+  try {
+    // ss://BASE64@host:port#name 或 ss://BASE64(host:port)#name
+    let rest = raw.slice(5);
+    let name = '';
+    if (rest.includes('#')) {
+      const parts = rest.split('#');
+      name = decodeURIComponent(parts[1]);
+      rest = parts[0];
+    }
+    let server, port;
+    if (rest.includes('@')) {
+      const at = rest.lastIndexOf('@');
+      const hp = rest.slice(at + 1);
+      const colon = hp.lastIndexOf(':');
+      server = hp.slice(0, colon);
+      port = hp.slice(colon + 1);
+    } else {
+      const decoded = atob(rest);
+      const colon = decoded.lastIndexOf(':');
+      port = decoded.slice(colon + 1);
+      server = decoded.slice(decoded.indexOf('@') + 1, colon);
+    }
+    return { id: uid(), name: name || server, protocol: 'ss', server, port, raw };
+  } catch(e) { return null; }
+}
+
+function parseSSR(raw) {
+  const decoded = atob(raw.slice(6).replace(/-/g,'+').replace(/_/g,'/'));
+  const parts = decoded.split(':');
+  const server = parts[0];
+  const port = parts[1];
+  const q = decoded.split('?')[1] || '';
+  const params = new URLSearchParams(q);
+  let name = server;
+  try { name = atob((params.get('remarks') || '').replace(/-/g,'+').replace(/_/g,'/')) || server; } catch(e){}
+  return { id: uid(), name, protocol: 'ssr', server, port, raw };
+}
+
+function parseHysteria2(raw) {
+  const url = new URL(raw.replace('hysteria2://', 'https://').replace('hy2://', 'https://'));
+  const name = decodeURIComponent(url.hash.slice(1)) || url.hostname;
+  return { id: uid(), name, protocol: 'hy2', server: url.hostname, port: url.port || 443, raw };
+}
+
+function parseHysteria(raw) {
+  const url = new URL(raw.replace('hysteria://', 'https://'));
+  const name = decodeURIComponent(url.hash.slice(1)) || url.hostname;
+  return { id: uid(), name, protocol: 'hy', server: url.hostname, port: url.port || 443, raw };
+}
+
+// ============================================================
+//  订阅获取
+// ============================================================
+
+async function fetchSubscription() {
+  const url = document.getElementById('sub-url').value.trim();
+  if (!url) { toast('请先输入订阅链接', 'warn'); return; }
+  toast('正在获取订阅...', 'info');
+
+  // 尝试通过 CORS 代理拉取
+  const proxies = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+    `https://corsproxy.io/?${encodeURIComponent(url)}`,
+    url  // 直接尝试（如本地/同域）
+  ];
+
+  let text = '';
+  for (const p of proxies) {
+    try {
+      const res = await fetch(p, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) { text = await res.text(); break; }
+    } catch(e) {}
+  }
+
+  if (!text) {
+    toast('订阅获取失败，请检查链接或网络（也可手动粘贴内容）', 'error');
+    return;
+  }
+
+  // 尝试 Base64 解码
+  let links = [];
+  try {
+    const decoded = atob(text.replace(/\s/g,''));
+    links = decoded.split(/\r?\n/).filter(Boolean);
+  } catch(e) {
+    // YAML/JSON 或纯文本
+    links = text.split(/\r?\n/).filter(Boolean);
+  }
+
+  const parsed = links.map(parseLink).filter(Boolean);
+  if (!parsed.length) {
+    toast('未解析到节点，可能是 Clash 格式（暂不支持自动解析 YAML）', 'warn');
+    document.getElementById('manual-input').value = text;
+    return;
+  }
+
+  addNodes(parsed);
+  toast(`成功导入 ${parsed.length} 个节点`, 'success');
+}
+
+// ============================================================
+//  手动解析
+// ============================================================
+
+function parseManual() {
+  const text = document.getElementById('manual-input').value;
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  const parsed = lines.map(parseLink).filter(Boolean);
+  if (!parsed.length) { toast('未识别到有效节点链接', 'warn'); return; }
+  addNodes(parsed);
+  toast(`解析并添加 ${parsed.length} 个节点`, 'success');
+  document.getElementById('manual-input').value = '';
+}
+
+function addNodes(newNodes) {
+  nodes.push(...newNodes.map(n => ({ ...n, latency: null, status: 'idle' })));
+  renderList();
+  updateStats();
+}
+
+// ============================================================
+//  演示节点（测试用，仅含真实可测 IP/域名，延迟测试会实际发请求）
+// ============================================================
+
+function addDemoNodes() {
+  const demos = [
+    { id: uid(), name: '🇺🇸 美国 · Los Angeles 01', protocol: 'vmess', server: '1.1.1.1', port: 443, raw: '' },
+    { id: uid(), name: '🇯🇵 日本 · Tokyo 01', protocol: 'vless', server: '8.8.8.8', port: 443, raw: '' },
+    { id: uid(), name: '🇸🇬 新加坡 · SG 01', protocol: 'trojan', server: '1.0.0.1', port: 443, raw: '' },
+    { id: uid(), name: '🇭🇰 香港 · HK 01', protocol: 'ss', server: '208.67.222.222', port: 443, raw: '' },
+    { id: uid(), name: '🇹🇼 台湾 · TW 01', protocol: 'vless', server: '9.9.9.9', port: 443, raw: '' },
+    { id: uid(), name: '🇰🇷 韩国 · Seoul 01', protocol: 'vmess', server: '149.112.112.112', port: 443, raw: '' },
+    { id: uid(), name: '🇩🇪 德国 · Frankfurt 01', protocol: 'trojan', server: '8.26.56.26', port: 443, raw: '' },
+    { id: uid(), name: '🇬🇧 英国 · London 01', protocol: 'hy2', server: '8.20.247.20', port: 443, raw: '' },
+    { id: uid(), name: '❌ 超时测试节点', protocol: 'vmess', server: '192.0.2.1', port: 443, raw: '' },
+  ];
+  addNodes(demos);
+  toast('已加载演示节点，点击全部测速可查看效果', 'info');
+}
+
+// ============================================================
+//  延迟测速（核心）
+//  原理：向测速目标发送 fetch，计算往返时间
+//  注意：浏览器无法通过代理发请求，测的是本机到目标的连通性
+//  真实机场测速需要在启用代理的情况下运行本页面
+// ============================================================
+
+async function testLatency(node) {
+  const testUrl = document.getElementById('test-url').value;
+  const timeout = parseInt(document.getElementById('timeout-val').value) || 5000;
+  const retries = parseInt(document.getElementById('retry-val').value) || 1;
+
+  let bestLatency = Infinity;
+
+  for (let i = 0; i < retries; i++) {
+    try {
+      const start = performance.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+
+      await fetch(testUrl, {
+        method: 'HEAD',
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+
+      clearTimeout(timer);
+      const latency = Math.round(performance.now() - start);
+      if (latency < bestLatency) bestLatency = latency;
+    } catch(e) {
+      // timeout or network error
+    }
+  }
+
+  return bestLatency === Infinity ? null : bestLatency;
+}
+
+// ============================================================
+//  批量测速
+// ============================================================
+
+let testQueue = [];
+
+async function testAll() {
+  if (!nodes.length) { toast('请先添加节点', 'warn'); return; }
+  if (testing) return;
+
+  testing = true;
+  stopFlag = false;
+  document.getElementById('test-btn').disabled = true;
+  document.getElementById('stop-btn').style.display = '';
+
+  const concurrency = parseInt(document.getElementById('concurrency-val').value) || 5;
+  const total = nodes.length;
+  let done = 0;
+
+  // 重置状态
+  nodes.forEach(n => { n.status = 'idle'; n.latency = null; });
+  renderList();
+
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressFill = document.getElementById('progress-fill');
+  const progressInfo = document.getElementById('progress-info');
+  progressWrap.classList.add('active');
+
+  const queue = [...nodes];
+
+  async function worker() {
+    while (queue.length && !stopFlag) {
+      const node = queue.shift();
+      node.status = 'testing';
+      renderCard(node);
+
+      const latency = await testLatency(node);
+      node.latency = latency;
+      node.status = latency !== null ? 'online' : 'offline';
+
+      done++;
+      const pct = Math.round(done / total * 100);
+      progressFill.style.width = pct + '%';
+      progressInfo.textContent = `测速进度 ${done}/${total}`;
+      renderCard(node);
+      updateStats();
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(concurrency, nodes.length) }, worker);
+  await Promise.all(workers);
+
+  testing = false;
+  document.getElementById('test-btn').disabled = false;
+  document.getElementById('stop-btn').style.display = 'none';
+  progressWrap.classList.remove('active');
+  updateStats();
+
+  if (!stopFlag) toast('全部测速完成 ✅', 'success');
+}
+
+async function testSingle(id) {
+  const node = nodes.find(n => n.id === id);
+  if (!node) return;
+  node.status = 'testing';
+  node.latency = null;
+  renderCard(node);
+
+  const latency = await testLatency(node);
+  node.latency = latency;
+  node.status = latency !== null ? 'online' : 'offline';
+  renderCard(node);
+  updateStats();
+}
+
+function stopTest() {
+  stopFlag = true;
+  testing = false;
+  document.getElementById('test-btn').disabled = false;
+  document.getElementById('stop-btn').style.display = 'none';
+  document.getElementById('progress-wrap').classList.remove('active');
+  toast('已停止测速', 'warn');
+}
+
+// ============================================================
+//  渲染
+// ============================================================
+
+function renderList() {
+  const list = document.getElementById('node-list');
+  if (!nodes.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">🛸</div><p>还没有节点，请导入订阅或手动粘贴节点链接</p></div>`;
+    return;
+  }
+
+  const filtered = getFiltered();
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><p>当前筛选条件下没有节点</p></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(cardHTML).join('');
+}
+
+function renderCard(node) {
+  const el = document.getElementById('card-' + node.id);
+  if (el) el.outerHTML = cardHTML(node);
+  // 如果找不到（过滤隐藏了）则不做处理
+}
+
+function cardHTML(node) {
+  const dot = dotClass(node);
+  const lat = latencyLabel(node);
+  const latClass = latencyClass(node);
+  const proto = protoLabel(node.protocol);
+
+  return `<div class="node-card ${node.status === 'testing' ? 'testing' : ''}" id="card-${node.id}">
+    <div class="status-dot ${dot}"></div>
+    <span class="node-protocol ${proto.cls}">${proto.label}</span>
+    <div class="node-info">
+      <div class="node-name" title="${esc(node.name)}">${esc(node.name)}</div>
+      <div class="node-meta">${esc(node.server)}:${node.port || '?'}</div>
+    </div>
+    <div class="node-latency ${latClass}">${lat}</div>
+    <div class="node-actions">
+      <button class="icon-btn" title="单独测速" onclick="testSingle('${node.id}')">⚡</button>
+      <button class="icon-btn" title="删除" onclick="removeNode('${node.id}')">✕</button>
+    </div>
+  </div>`;
+}
+
+function dotClass(node) {
+  if (node.status === 'testing') return 'testing';
+  if (node.status === 'offline') return 'offline';
+  if (node.status === 'online') {
+    if (node.latency > 500) return 'slow';
+    return 'online';
+  }
+  return '';
+}
+
+function latencyLabel(node) {
+  if (node.status === 'testing') return '测速中...';
+  if (node.status === 'offline') return '超时';
+  if (node.latency !== null) return node.latency + ' ms';
+  return '--';
+}
+
+function latencyClass(node) {
+  if (node.status === 'offline') return 'dead';
+  if (node.latency === null) return 'unknown';
+  if (node.latency < 150) return 'fast';
+  if (node.latency < 400) return 'medium';
+  return 'slow';
+}
+
+function protoLabel(proto) {
+  const map = {
+    vmess: { label: 'VMess', cls: 'proto-vmess' },
+    vless: { label: 'VLESS', cls: 'proto-vless' },
+    trojan: { label: 'Trojan', cls: 'proto-trojan' },
+    ss: { label: 'SS', cls: 'proto-ss' },
+    ssr: { label: 'SSR', cls: 'proto-ssr' },
+    hy2: { label: 'HY2', cls: 'proto-hy2' },
+    hy: { label: 'HY', cls: 'proto-hy2' },
+  };
+  return map[proto] || { label: (proto || 'Unknown').toUpperCase(), cls: 'proto-other' };
+}
+
+// ============================================================
+//  筛选 / 排序
+// ============================================================
+
+function getFiltered() {
+  let list = [...nodes];
+  if (currentFilter === 'online') list = list.filter(n => n.status === 'online');
+  if (currentFilter === 'offline') list = list.filter(n => n.status === 'offline');
+  return list;
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function sortNodes(by) {
+  if (!by) return;
+  if (by === 'latency') {
+    nodes.sort((a, b) => {
+      if (a.latency === null && b.latency === null) return 0;
+      if (a.latency === null) return 1;
+      if (b.latency === null) return -1;
+      return a.latency - b.latency;
+    });
+  } else if (by === 'latency-desc') {
+    nodes.sort((a, b) => {
+      if (a.latency === null && b.latency === null) return 0;
+      if (a.latency === null) return 1;
+      if (b.latency === null) return -1;
+      return b.latency - a.latency;
+    });
+  } else if (by === 'name') {
+    nodes.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  renderList();
+}
+
+// ============================================================
+//  统计
+// ============================================================
+
+function updateStats() {
+  const online = nodes.filter(n => n.status === 'online').length;
+  const offline = nodes.filter(n => n.status === 'offline').length;
+  const latencies = nodes.filter(n => n.latency !== null).map(n => n.latency);
+  const avg = latencies.length ? Math.round(latencies.reduce((a,b)=>a+b,0)/latencies.length) : null;
+
+  document.getElementById('stat-total').textContent = nodes.length;
+  document.getElementById('stat-online').textContent = online;
+  document.getElementById('stat-offline').textContent = offline;
+  document.getElementById('stat-avg').textContent = avg !== null ? avg : '--';
+}
+
+// ============================================================
+//  操作
+// ============================================================
+
+function removeNode(id) {
+  nodes = nodes.filter(n => n.id !== id);
+  renderList();
+  updateStats();
+}
+
+function clearAll() {
+  if (!confirm('确认清空所有节点？')) return;
+  nodes = [];
+  renderList();
+  updateStats();
+}
+
+function exportResults() {
+  if (!nodes.length) { toast('没有节点可导出', 'warn'); return; }
+  const rows = nodes.map(n =>
+    `${n.name}\t${n.server}:${n.port}\t${n.protocol}\t${n.latency !== null ? n.latency + 'ms' : '超时'}`
+  );
+  const text = '节点名称\t服务器\t协议\t延迟\n' + rows.join('\n');
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'node-results.txt';
+  a.click();
+  toast('结果已导出', 'success');
+}
+
+// ============================================================
+//  工具
+// ============================================================
+
+function uid() { return Math.random().toString(36).slice(2); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  const colors = { success: '#22c55e', error: '#ef4444', warn: '#f59e0b', info: '#6366f1' };
+  el.textContent = msg;
+  el.style.borderLeftColor = colors[type] || '#6366f1';
+  el.style.borderLeftWidth = '3px';
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// 回车触发订阅获取
+document.getElementById('sub-url').addEventListener('keydown', e => {
+  if (e.key === 'Enter') fetchSubscription();
+});
+</script>
+</body>
+</html>

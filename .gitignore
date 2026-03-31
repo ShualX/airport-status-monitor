@@ -1,0 +1,6 @@
+config.json
+data/
+.workbuddy/
+server-test.log
+server-test.err.log
+node_modules/

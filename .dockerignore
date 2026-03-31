@@ -1,0 +1,7 @@
+config.json
+data
+.git
+.gitignore
+.workbuddy
+server-test.log
+server-test.err.log
